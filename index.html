@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>直播复盘小工具</title>
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="直播复盘">
+<meta name="theme-color" content="#c48acd">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#fdf2f8,#f7e8f5);color:#4a2b52;padding-bottom:96px}
+header{padding:22px 18px 6px;display:flex;gap:14px;align-items:center}
+header img{width:64px;height:64px;border-radius:50%;border:3px dashed #d9a5dd;box-shadow:0 6px 18px rgba(180,110,190,.35)}
+h1{font-size:22px;margin:0} .sub{color:#9a6aa5;font-size:13px;margin-top:4px}
+main{padding:12px 16px;max-width:560px;margin:auto}
+.card{background:#fff;border:1px solid #f3d9ef;border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 8px 24px rgba(190,120,200,.14),0 2px 6px rgba(190,120,200,.1)}
+.card h2{font-size:16px;margin:0 0 10px}
+.bigbtn{display:block;width:100%;border:0;border-radius:16px;padding:18px;font-size:17px;font-weight:700;color:#fff;background:linear-gradient(135deg,#c86dd7,#e88bb8);box-shadow:0 10px 22px rgba(200,109,215,.4);cursor:pointer}
+.btn{display:inline-block;border:1px solid #e3b7e6;background:#fdf4fb;color:#8a4b96;border-radius:12px;padding:10px 14px;font-size:14px;cursor:pointer}
+.btn:active,.bigbtn:active{transform:scale(.98)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:13px;color:#9a6aa5;display:block;margin:8px 0 4px}
+input[type=number],input[type=date],input[type=text]{width:100%;padding:11px;border:1px solid #ecd2ee;border-radius:12px;font-size:16px;background:#fffafd}
+.tag{display:inline-block;padding:8px 13px;margin:4px 4px 4px 0;border-radius:999px;border:1px solid #e3b7e6;background:#fff;font-size:14px;cursor:pointer}
+.tag.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;border-color:transparent}
+.photo{border:2px dashed #dcb3e2;border-radius:16px;padding:14px;text-align:center;background:#fffafd}
+.photo img{max-width:100%;max-height:220px;border-radius:12px}
+.hint{font-size:12px;color:#a87bb2;line-height:1.6}
+#status{font-size:14px;color:#8a4b96;min-height:20px;margin-top:10px}
+.score{background:linear-gradient(135deg,#7b3f8c,#b85c9e);color:#fff;border-radius:20px;padding:20px}
+.score .amt{font-size:36px;font-weight:800}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #f6e3f4;font-size:15px}
+.up{color:#1d9e6c}.down{color:#d84a6b}
+nav{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);border:1px solid #f0d4ee;border-radius:999px;display:flex;box-shadow:0 12px 30px rgba(170,100,190,.3);padding:6px;max-width:532px;margin:auto}
+nav button{flex:1;border:0;background:transparent;padding:11px 0;font-size:15px;border-radius:999px;color:#8a4b96;cursor:pointer}
+nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font-weight:700}
+.hidden{display:none} canvas{width:100%;height:160px}
+.session{border-bottom:1px solid #f6e3f4;padding:12px 0}
+</style></head><body>
+<header><img src="icon.png" alt="小熊"><div><h1>直播复盘小工具</h1><div class="sub">小熊陪你复盘 · 传一张截图就出成绩单</div></div></header>
+<main>
+<section id="tab-home">
+ <div class="card"><h2>📸 妆容穿搭（开播前先拍）</h2>
+  <div class="grid">
+   <div class="photo"><div id="facePrev">🧸 脸部特写<br><span class="hint">看妆容口红</span></div>
+    <label class="btn">前置拍照<input type="file" accept="image/*" capture="user" hidden onchange="pickPhoto(this,'face')"></label>
+    <label class="btn">相册选<input type="file" accept="image/*" hidden onchange="pickPhoto(this,'face')"></label></div>
+   <div class="photo"><div id="outfitPrev">👗 上半身<br><span class="hint">看穿搭颜色</span></div>
+    <label class="btn">前置拍照<input type="file" accept="image/*" capture="user" hidden onchange="pickPhoto(this,'outfit')"></label>
+    <label class="btn">相册选<input type="file" accept="image/*" hidden onchange="pickPhoto(this,'outfit')"></label></div>
+  </div><p class="hint">小提示：光线亮一点、手机离脸一臂远、别开美颜滤镜（颜色会失真）。开播前拍好存着，下播传截图自动配对；也能下播后补拍。没照片点下面标签照常记。</p></div>
+
+ <div class="card"><h2>下播啦？传后台截图</h2>
+  <label class="bigbtn" style="text-align:center">📷 上传直播后台截图<input type="file" accept="image/*" hidden onchange="ocrShot(this)"></label>
+  <div id="status"></div>
+  <p class="hint">识别在手机本地完成，截图不上传。读不到也没关系，下面手动填几个数一样出复盘。</p></div>
+
+ <div class="card"><h2>核对一下数字</h2>
+  <label>日期</label><input type="date" id="f_date">
+  <div class="grid">
+   <div><label>成交额（元）</label><input type="number" id="f_revenue" inputmode="decimal"></div>
+   <div><label>场观（人）</label><input type="number" id="f_viewers" inputmode="numeric"></div>
+   <div><label>成交订单</label><input type="number" id="f_orders" inputmode="numeric"></div>
+   <div><label>转化率 %（可空自动算）</label><input type="number" id="f_conv" inputmode="decimal" step="0.01"></div>
+   <div><label>平均停留（秒）</label><input type="number" id="f_stay" inputmode="numeric"></div>
+   <div><label>最高在线</label><input type="number" id="f_peak" inputmode="numeric"></div>
+   <div><label>新增粉丝</label><input type="number" id="f_fans" inputmode="numeric"></div>
+   <div><label>直播时长（分钟）</label><input type="number" id="f_dur" inputmode="numeric"></div>
+  </div>
+  <label>妆容</label><div id="tagsMakeup"></div>
+  <label>口红</label><div id="tagsLip"></div>
+  <label>穿搭颜色</label><div id="tagsColor"></div>
+  <label>发型</label><div id="tagsHair"></div>
+  <div style="height:14px"></div>
+  <button class="bigbtn" onclick="saveSession()">保存，出成绩单 ✨</button></div>
+ <div id="result"></div>
+</section>
+
+<section id="tab-book" class="hidden"><div class="card"><h2>📖 直播本子</h2><div id="bookList"></div></div></section>
+
+<section id="tab-trend" class="hidden">
+ <div class="card"><h2>📈 成交额走势</h2><canvas id="chart" width="640" height="320"></canvas><div id="trendNote" class="hint"></div></div>
+ <div class="card"><h2>💄 妆容穿搭和数据</h2><div id="groupBox"></div></div>
+</section>
+</main>
+<nav><button id="nav-home" class="on" onclick="showTab('home')">复盘</button><button id="nav-book" onclick="showTab('book')">直播本子</button><button id="nav-trend" onclick="showTab('trend')">趋势对比</button></nav>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='livestream-review-sessions-v1', DRAFT='livestream-review-draft-v1';
+let sessions=[]; try{sessions=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
+let draft={face:'',outfit:''}; try{Object.assign(draft,JSON.parse(localStorage.getItem(DRAFT)||'{}'))}catch(e){}
+const sel={makeup:'',lip:'',color:'',hair:''};
+function tags(el,items,k){$(el).innerHTML=items.map(t=>`<span class="tag" data-k="${k}" data-v="${t}" onclick="pickTag(this)">${t}</span>`).join('')}
+tags('tagsMakeup',['淡妆','日常妆','浓妆','伪素颜'],'makeup');
+tags('tagsLip',['正红','豆沙','橘红','粉嫩','裸色'],'lip');
+tags('tagsColor',['粉色','白色','黑色','红色','蓝色','黄色','紫色','绿色','米色'],'color');
+tags('tagsHair',['披发','马尾','丸子头','卷发','直发'],'hair');
+$('f_date').value=new Date().toISOString().slice(0,10);
+function showTab(t){['home','book','trend'].forEach(x=>{$('tab-'+x).classList.toggle('hidden',x!==t);$('nav-'+x).classList.toggle('on',x===t)});if(t==='book')renderBook();if(t==='trend')renderTrend();window.scrollTo(0,0)}
+function pickTag(el){const k=el.dataset.k;document.querySelectorAll(`.tag[data-k="${k}"]`).forEach(x=>x.classList.remove('on'));el.classList.add('on');sel[k]=el.dataset.v}
+function compress(file,cb){const img=new Image();img.onload=()=>{const s=Math.min(1,640/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.72))};img.src=URL.createObjectURL(file)}
+function pickPhoto(input,kind){const f=input.files[0];if(!f)return;compress(f,d=>{draft[kind]=d;try{localStorage.setItem(DRAFT,JSON.stringify(draft))}catch(e){}renderDraft()})}
+function renderDraft(){if(draft.face)$('facePrev').innerHTML=`<img src="${draft.face}">`;if(draft.outfit)$('outfitPrev').innerHTML=`<img src="${draft.outfit}">`}
+renderDraft();
+
+/* ---- OCR 解析：按关键词就近取数 ---- */
+function parseOCR(text){
+ const t=text.replace(/[,，]/g,'').replace(/\s+/g,' ');
+ const numAfter=(keys)=>{for(const k of keys){const i=t.indexOf(k);if(i<0)continue;const m=t.slice(i+k.length,i+k.length+30).match(/(\d+(?:\.\d+)?)/);if(m)return parseFloat(m[1])}return null};
+ const pctAfter=(keys)=>{for(const k of keys){const i=t.indexOf(k);if(i<0)continue;const m=t.slice(i+k.length,i+k.length+30).match(/(\d+(?:\.\d+)?)\s*%/);if(m)return parseFloat(m[1])}return null};
+ const stay=numAfter(['平均停留','停留时长','人均停留']);
+ return {revenue:numAfter(['成交金额','成交额','支付金额','GMV','销售额']),
+  viewers:numAfter(['场观','观看人数','累计观看','观看人次']),
+  orders:numAfter(['成交订单','订单数','支付订单','成交单数']),
+  conv:pctAfter(['转化率','成交转化','下单转化']),
+  stay:stay, peak:numAfter(['最高在线','峰值在线','最高同时在线']),
+  fans:numAfter(['新增粉丝','涨粉','新增关注'])};
+}
+async function ocrShot(input){const f=input.files[0];if(!f)return;const st=$('status');
+ if(typeof Tesseract==='undefined'){st.textContent='识别库没加载出来（网络问题），请手动填下面的数字，一样能出复盘。';return}
+ st.textContent='小熊正在读截图…第一次要下载识字包，稍等一下 🧸';
+ try{const {data}=await Tesseract.recognize(f,'chi_sim+eng',{logger:m=>{if(m.status==='recognizing text')st.textContent='识别中 '+Math.round(m.progress*100)+'%'}});
+  const r=parseOCR(data.text);let n=0;
+  const set=(id,v)=>{if(v!=null&&!isNaN(v)){$('f_'+id).value=v;n++}};
+  set('revenue',r.revenue);set('viewers',r.viewers);set('orders',r.orders);set('conv',r.conv);set('stay',r.stay);set('peak',r.peak);set('fans',r.fans);
+  st.textContent=n?`读到了 ${n} 个数字，核对一下对不对，不对改一下再保存 ✅`:'没读出数字，请手动填一下，一样出复盘。';
+ }catch(e){st.textContent='识别没成功，请手动填下面的数字，一样能出复盘。'}}
+function val(id){const v=parseFloat($('f_'+id).value);return isNaN(v)?null:v}
+function fmt(n){return n==null?'—':Number(n).toLocaleString('zh-CN')}
+function pct(cur,base){if(cur==null||!base)return'';const d=(cur-base)/base*100;return ` <span class="${d>=0?'up':'down'}">${d>=0?'▲':'▼'}${Math.abs(d).toFixed(1)}%</span>`}
+function saveSession(){
+ const s={date:$('f_date').value||new Date().toISOString().slice(0,10),revenue:val('revenue'),viewers:val('viewers'),orders:val('orders'),conv:val('conv'),stay:val('stay'),peak:val('peak'),fans:val('fans'),dur:val('dur'),...sel,face:draft.face,outfit:draft.outfit};
+ if(s.conv==null&&s.orders&&s.viewers)s.conv=+(s.orders/s.viewers*100).toFixed(2);
+ if(s.revenue==null&&s.viewers==null){alert('至少填成交额或场观一个数哦');return}
+ const prev=sessions[sessions.length-1];
+ const last7=sessions.slice(-7);
+ const avg=k=>{const a=last7.map(x=>x[k]).filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
+ sessions.push(s);sessions.sort((a,b)=>a.date<b.date?-1:1);
+ try{localStorage.setItem(KEY,JSON.stringify(sessions))}catch(e){alert('手机存储满了，照片可能没存上，数据已记在本次页面')}
+ draft={face:'',outfit:''};localStorage.removeItem(DRAFT);
+ $('facePrev').innerHTML='🧸 脸部特写';$('outfitPrev').innerHTML='👗 上半身';
+ const tips=[];
+ if(prev&&s.conv!=null&&prev.conv!=null)tips.push(s.conv>=prev.conv?'转化率比上一场好，话术和逼单节奏保持住。':'转化率比上一场低，下一场把主推款的价格锚点提前讲。');
+ if(s.stay!=null&&s.stay<60)tips.push('平均停留偏短，开场前3秒先抛福利/价格钩子留人。');
+ if(s.viewers&&s.peak&&s.peak/s.viewers<0.03)tips.push('场观不低但同时在线偏低，试试固定开播时间和预告短视频引流。');
+ if(!tips.length)tips.push('数据记好了，坚持记满7场，小熊就能看出妆容穿搭的规律啦。');
+ $('result').innerHTML=`<div class="score"><div>${s.date} 成绩单</div><div class="amt">¥${fmt(s.revenue)}</div>
+  <div>场观 ${fmt(s.viewers)}${prev?pct(s.viewers,prev.viewers):''} · 订单 ${fmt(s.orders)} · 转化 ${s.conv??'—'}% · 停留 ${s.stay??'—'}秒</div>
+  <div style="margin-top:8px">${[s.makeup,s.lip,s.color,s.hair].filter(Boolean).join(' · ')||'未记妆容穿搭'}</div></div>
+  <div class="card"><h2>🧸 小熊复盘</h2>
+  <div class="kv"><span>成交额 vs 上一场</span><span>¥${fmt(s.revenue)}${prev?pct(s.revenue,prev.revenue):'（第一场）'}</span></div>
+  <div class="kv"><span>成交额 vs 近7场均值</span><span>${avg('revenue')?'¥'+fmt(Math.round(avg('revenue')))+pct(s.revenue,avg('revenue')):'样本还少'}</span></div>
+  <p class="hint">${tips.join('<br>')}<br>注：妆容穿搭和数据是相关观察，样本少时不下定论。</p></div>`;
+ $('result').scrollIntoView({behavior:'smooth'});
+}
+function renderBook(){$('bookList').innerHTML=sessions.length?sessions.slice().reverse().map(s=>`<div class="session"><b>${s.date}</b> 成交 ¥${fmt(s.revenue)} · 场观 ${fmt(s.viewers)} · 转化 ${s.conv??'—'}%<br><span class="hint">${[s.makeup,s.lip,s.color,s.hair].filter(Boolean).join(' · ')}</span>${s.face?`<br><img src="${s.face}" style="width:72px;border-radius:10px;margin-top:6px">`:''}${s.outfit?`<img src="${s.outfit}" style="width:72px;border-radius:10px;margin:6px 0 0 6px">`:''}</div>`).join(''):'<p class="hint">还没有记录，下播传第一张截图开始吧 🧸</p>'}
+function renderTrend(){
+ const c=$('chart'),x=c.getContext('2d');x.clearRect(0,0,640,320);
+ const data=sessions.map(s=>s.revenue).filter(v=>v!=null);
+ if(data.length<2){$('trendNote').textContent='记满2场就能看走势啦。'}
+ else{const mx=Math.max(...data)*1.15;x.strokeStyle='#c86dd7';x.lineWidth=4;x.beginPath();
+  data.forEach((v,i)=>{const px=40+i*(560/(data.length-1)),py=290-v/mx*250;i?x.lineTo(px,py):x.moveTo(px,py);x.fillStyle='#e88bb8';x.beginPath();x.arc(px,py,7,0,7);x.fill()});x.stroke();
+  $('trendNote').textContent='最近 '+data.length+' 场成交额走势';}
+ const group=(k,label)=>{const m={};sessions.forEach(s=>{if(s[k]&&s.revenue!=null){(m[s[k]]=m[s[k]]||[]).push(s.revenue)}});
+  const rows=Object.entries(m).map(([v,a])=>`<div class="kv"><span>${label}·${v}（${a.length}场）</span><span>均 ¥${fmt(Math.round(a.reduce((x,y)=>x+y,0)/a.length))}</span></div>`).join('');
+  return rows};
+ $('groupBox').innerHTML=(group('makeup','妆容')+group('lip','口红')+group('color','穿搭')+group('hair','发型'))||'<p class="hint">记几场带妆容穿搭标签的，就能分组对比啦。</p>';
+ $('groupBox').innerHTML+='<p class="hint">样本少时只看趋势，不下定论；相关不等于因果。</p>';
+}
+</script></body></html>
