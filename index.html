@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>直播复盘小工具</title>
-<link rel="apple-touch-icon" href="icon.png?v=5"><link rel="icon" href="icon.png?v=5">
+<link rel="apple-touch-icon" href="icon.png?v=6"><link rel="icon" href="icon.png?v=6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="直播复盘">
 <meta name="theme-color" content="#c48acd">
@@ -37,7 +37,7 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
 .hidden{display:none} canvas{width:100%;height:160px}
 .session{border-bottom:1px solid #f6e3f4;padding:12px 0}
 </style></head><body>
-<header><img src="bear-wave.jpg?v=5" alt="挥手小熊"><img src="bear.jpg?v=5" alt="坐姿小熊"><div><h1>直播复盘小工具</h1><div class="sub">小熊陪你复盘 · 传一张截图就出成绩单</div></div></header>
+<header><img src="bear-wave.jpg?v=6" alt="挥手小熊"><img src="bear.jpg?v=6" alt="坐姿小熊"><div><h1>直播复盘小工具</h1><div class="sub">小熊陪你复盘 · 传一张截图就出成绩单</div></div></header>
 <main>
 <section id="tab-home">
  <div class="card"><h2>🧸 今天两步就够了</h2><p style="font-size:15px;font-weight:700;margin:0 0 12px">两张大屏图一减，就是你16:00–20:00的数据 ✨</p>
@@ -112,7 +112,7 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
 </main>
 <nav><button id="nav-home" class="on" onclick="showTab('home')">复盘</button><button id="nav-book" onclick="showTab('book')">直播本子</button><button id="nav-trend" onclick="showTab('trend')">趋势对比</button></nav>
 
-<script src="ocr/tesseract.min.js?v=5"></script>
+<script src="ocr/tesseract.min.js?v=6"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='livestream-review-sessions-v1', DRAFT='livestream-review-draft-v1';
@@ -204,7 +204,7 @@ async function getWorker(st){
  if(ocrWorker)return ocrWorker;
  if(typeof Tesseract==='undefined')throw new Error('lib');
  ocrWorker=await Tesseract.createWorker('chi_sim',1,{
-  workerPath:'ocr/worker.min.js?v=5',corePath:'ocr',langPath:'ocr',gzip:true,
+  workerPath:'ocr/worker.min.js?v=6',corePath:'ocr',langPath:'ocr',gzip:true,
   logger:m=>{const map={'loading tesseract core':'加载识别引擎','initializing tesseract':'初始化','loading language traineddata':'下载识字包（第一次稍慢）','initializing api':'准备识别','recognizing text':'识别中'};
    if(map[m.status])st.textContent='小熊'+map[m.status]+' '+Math.round((m.progress||0)*100)+'% 🧸'}});
  return ocrWorker;
@@ -297,29 +297,123 @@ async function ocrShot(input){const f=input.files[0];if(!f)return;const st=$('st
 function val(id){const v=parseFloat($('f_'+id).value);return isNaN(v)?null:v}
 function fmt(n){return n==null?'—':Number(n).toLocaleString('zh-CN')}
 function pct(cur,base){if(cur==null||!base)return'';const d=(cur-base)/base*100;return ` <span class="${d>=0?'up':'down'}">${d>=0?'▲':'▼'}${Math.abs(d).toFixed(1)}%</span>`}
+/* ---- 本地复盘分析（纯规则，无外部接口） ---- */
+// ANALYZE_START
+function derive(s){const d={...s};
+ d.aov=(s.revenue!=null&&(s.orders||s.buyers))?s.revenue/(s.orders||s.buyers):null;
+ d.refundRate=(s.refund!=null&&s.revenue)?s.refund/s.revenue*100:null;
+ d.roi=(s.qianchuan&&s.revenue!=null)?s.revenue/s.qianchuan:null;
+ d.gpm=(s.revenue!=null&&s.viewers)?s.revenue/s.viewers*1000:null;
+ if(d.conv==null&&s.viewers&&(s.buyers||s.orders))d.conv=(s.buyers||s.orders)/s.viewers*100;
+ return d}
+function analyze(s,history){
+ const cur=derive(s),hist=(history||[]).map(derive);
+ const prev=hist.length?hist[hist.length-1]:null;
+ const last7=hist.slice(-7);
+ const avg=k=>{const a=last7.map(x=>x[k]).filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
+ const chg=(v,b)=> (v!=null&&b)?(v-b)/b*100:null;
+ const rows=[],issues=[]; // issues: {sev,text}
+ const cmpTxt=(k,unit,dec)=>{const p=chg(cur[k],prev&&prev[k]),a=chg(cur[k],avg(k));
+   const f=x=>x==null?'—':(x>=0?'▲':'▼')+Math.abs(x).toFixed(dec==null?1:dec)+'%';
+   return `vs上一场 ${prev?f(p):'（第一场）'} · vs近7场均值 ${last7.length?f(a):'样本还少'}`};
+ const add=(label,valTxt,k,verdict,action,sev)=>{
+   rows.push({label,val:valTxt,cmp:cmpTxt(k),verdict,action});
+   if(sev>0)issues.push({sev,text:action})};
+ // 成交额 + 归因分解
+ let driver='';
+ if(prev&&cur.revenue&&prev.revenue){
+   const parts=[['场观（流量）',chg(cur.viewers,prev.viewers)],['转化率',chg(cur.conv,prev.conv)],['客单价',chg(cur.aov,prev.aov)]].filter(p=>p[1]!=null);
+   if(parts.length){const up=chg(cur.revenue,prev.revenue)>=0;
+     const main=parts.sort((a,b)=>up?b[1]-a[1]:a[1]-b[1])[0];
+     driver=`成交${up?'涨':'跌'}主要${up?'靠':'拖累在'}${main[0]}（${main[1]>=0?'▲':'▼'}${Math.abs(main[1]).toFixed(1)}%）`}}
+ const revChg=chg(cur.revenue,avg('revenue'))??chg(cur.revenue,prev&&prev.revenue);
+ add('成交额',cur.revenue!=null?'¥'+Math.round(cur.revenue).toLocaleString('zh-CN'):'—','revenue',
+   revChg==null?'第一场，先立基准':revChg>=10?'明显好于平时':revChg>=-10?'和平时差不多':'明显低于平时',
+   revChg!=null&&revChg<-10?'下一场先保流量：开播前发预告短视频+固定开播时间，老粉群提前通知。':'保持现在的开播时间和预告节奏，别大改。',
+   revChg!=null&&revChg<-10?1:0);
+ // 场观
+ const vChg=chg(cur.viewers,avg('viewers'))??chg(cur.viewers,prev&&prev.viewers);
+ add('场观',cur.viewers!=null?Math.round(cur.viewers).toLocaleString('zh-CN')+'人':'—','viewers',
+   vChg==null?'—':vChg>=10?'流量在涨':vChg>=-10?'流量平稳':'流量掉了',
+   vChg!=null&&vChg<-10?'流量是短板：下一场提前30分钟发预告、标题写清女裤尺码/价格带，开播前10分钟做福利预热拉停留。':'流量够用，把精力放在转化和停留上。',
+   vChg!=null&&vChg<-15?3:(vChg!=null&&vChg<-10?2:0));
+ // 转化率
+ add('转化率',cur.conv!=null?cur.conv.toFixed(2)+'%':'—','conv',
+   cur.conv==null?'没数据':cur.conv>=3?'转化强':cur.conv>=2?'转化正常':'转化偏弱',
+   cur.conv!=null&&cur.conv<2?'转化偏弱：主推款前5分钟就讲清价格锚点（原价→直播价→运费险），每15分钟一次限时逼单，评论区置顶尺码表减少犹豫。':
+   cur.conv!=null&&cur.conv<3?'转化还有空间：把最畅销尺码/颜色的库存倒数喊出来，逼单话术提前到讲解中段。':'转化话术有效，保持价格锚点和逼单节奏。',
+   cur.conv!=null&&cur.conv<2?3:(cur.conv!=null&&cur.conv<3?1:0));
+ // 停留
+ add('人均停留',cur.stay!=null?cur.stay+'秒':'—','stay',
+   cur.stay==null?'没数据':cur.stay>=90?'停留好，内容抓人':cur.stay>=60?'停留一般':'停留偏短，人留不住',
+   cur.stay!=null&&cur.stay<60?'停留太短：开场前3秒先抛钩子（“今天女裤xx元起，xx码现货”），讲解别平铺，每款先上身走动展示再讲面料。':
+   cur.stay!=null&&cur.stay<90?'停留可提升：每10分钟一个小福利/抽奖节点，预告“等下有xx”把人留住。':'停留不错，开场钩子继续用。',
+   cur.stay!=null&&cur.stay<60?3:(cur.stay!=null&&cur.stay<90?1:0));
+ // 客单价
+ const aChg=chg(cur.aov,avg('aov'));
+ add('客单价',cur.aov!=null?'¥'+cur.aov.toFixed(0):'—','aov',
+   cur.aov==null?'没数据':aChg==null?'—':aChg>=5?'客单在涨':aChg>=-5?'客单平稳':'客单掉了',
+   aChg!=null&&aChg<-5?'客单掉了：推两件装/第二件半价，把单件价锚点换成套装价，结尾加搭配上衣顺带购。':'客单健康，可试推两件装再拉一截。',
+   aChg!=null&&aChg<-10?2:0);
+ // 退款率
+ add('退款率',cur.refundRate!=null?cur.refundRate.toFixed(1)+'%':'—','refundRate',
+   cur.refundRate==null?'没数据':cur.refundRate<=10?'退款控制得好':cur.refundRate<=20?'退款偏高，要盯':'退款太高，吃利润',
+   cur.refundRate!=null&&cur.refundRate>10?'退款偏高：讲解时把尺码表念透（腰围/臀围对应码），提醒“拍大不拍小”，发货前核对颜色尺码，减少退换。':'退款率健康，尺码讲解继续保持。',
+   cur.refundRate!=null&&cur.refundRate>20?3:(cur.refundRate!=null&&cur.refundRate>10?2:0));
+ // 千川投产
+ add('千川投产比',cur.roi!=null?cur.roi.toFixed(2)+(cur.qianchuan?'（消耗¥'+Math.round(cur.qianchuan).toLocaleString('zh-CN')+'）':''):'—','roi',
+   cur.roi==null?'没投千川/没数据':cur.roi>=3?'投产健康':cur.roi>=2?'投产勉强':'投产低，付费流量不划算',
+   cur.roi!=null&&cur.roi<2?'千川投产低：先降预算保自然流，把投放时段集中到转化最高的开播后1小时，素材换上身实拍再测。':
+   cur.roi!=null&&cur.roi<3?'投产一般：预算别加，优化素材和承接话术，投产上3再放量。':'投产健康，可小步加预算测试放量。',
+   cur.roi!=null&&cur.roi<2?3:(cur.roi!=null&&cur.roi<3?1:0));
+ // 千次观看成交
+ if(cur.gpm!=null)rows.push({label:'千次观看成交',val:'¥'+Math.round(cur.gpm).toLocaleString('zh-CN'),cmp:cmpTxt('gpm'),
+   verdict:cur.gpm>=3000?'流量变现效率高':cur.gpm>=1500?'变现效率正常':'流量没变现好',
+   action:cur.gpm<1500?'每千人只卖这么多，问题在转化/客单，先改话术再想流量。':'变现效率可以，流量进来能接住。'});
+ // 妆容穿搭关联
+ const all=[...hist,cur],look=[];
+ [['makeup','妆容'],['lip','口红'],['color','穿搭颜色'],['hair','发型']].forEach(([k,label])=>{
+   const v=cur[k];if(!v)return;
+   const mine=all.filter(x=>x[k]===v&&x.revenue!=null),other=all.filter(x=>x[k]&&x[k]!==v&&x.revenue!=null);
+   if(mine.length<3||other.length<3){look.push(`${label}「${v}」：目前同款 ${mine.length} 场、对照 ${other.length} 场，样本太少不下定论，继续记满再看。`);return}
+   const ma=mine.reduce((x,y)=>x+y.revenue,0)/mine.length,oa=other.reduce((x,y)=>x+y.revenue,0)/other.length;
+   const d=(ma-oa)/oa*100;
+   look.push(`${label}「${v}」（${mine.length}场）均成交 ¥${Math.round(ma).toLocaleString('zh-CN')}，比其他${label}（${other.length}场）${d>=0?'高':'低'} ${Math.abs(d).toFixed(0)}%${Math.abs(d)>=15?'，值得多用这个搭配再验证':'，差距不大，别迷信'}。注：相关不等于因果，流量/时段也会影响。`)});
+ if(!look.length)look.push('这场没记妆容穿搭标签，记上才能看出哪种妆造更卖货。');
+ // 一句话总评 + 优先改进
+ const summary=(revChg==null?'第一场已立基准，记满7场就能看出规律。':
+   `这场成交${revChg>=0?'高于':'低于'}近7场均值 ${Math.abs(revChg).toFixed(0)}%${driver?'，'+driver:''}。`)+
+   (cur.conv!=null&&cur.conv<2?'短板在转化。':cur.stay!=null&&cur.stay<60?'短板在停留。':cur.refundRate!=null&&cur.refundRate>20?'退款在吃利润，要优先处理。':'整体没有明显短板。');
+ const priorities=[...new Map(issues.sort((a,b)=>b.sev-a.sev).map(i=>[i.text,i])).values()].slice(0,3).map(i=>i.text);
+ while(priorities.length<3)priorities.push(['坚持每场记妆容穿搭标签，攒够样本看规律。','固定开播时间，养成老粉蹲点习惯。','下播后把卖得最好的款记下来，下一场主推它。'][priorities.length]);
+ return {cur,prev,summary,priorities,rows,look};
+}
+// ANALYZE_END
+
 function saveSession(){
  const s={date:$('f_date').value||new Date().toISOString().slice(0,10),revenue:val('revenue'),viewers:val('viewers'),orders:val('orders'),buyers:val('buyers'),baselineUsed:lastBaselineUsed,conv:val('conv'),stay:val('stay'),peak:val('peak'),fans:val('fans'),dur:val('dur'),refund:val('refund'),qianchuan:val('qianchuan'),slot:($('f_t0').value||'')+'-'+($('f_t1').value||''),...sel,face:draft.face,outfit:draft.outfit};
  if(s.conv==null&&s.orders&&s.viewers)s.conv=+(s.orders/s.viewers*100).toFixed(2);
  if(s.revenue==null&&s.viewers==null){alert('至少填成交额或场观一个数哦');return}
- const prev=sessions[sessions.length-1];
+ const histBefore=[...sessions];const prev=sessions[sessions.length-1];
  const last7=sessions.slice(-7);
  const avg=k=>{const a=last7.map(x=>x[k]).filter(x=>x!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
  sessions.push(s);sessions.sort((a,b)=>a.date<b.date?-1:1);
  try{localStorage.setItem(KEY,JSON.stringify(sessions))}catch(e){alert('手机存储满了，照片可能没存上，数据已记在本次页面')}
  draft={face:'',outfit:''};localStorage.removeItem(DRAFT);
  $('facePrev').innerHTML='🧸 脸部特写';$('outfitPrev').innerHTML='👗 上半身';
- const tips=[];
- if(prev&&s.conv!=null&&prev.conv!=null)tips.push(s.conv>=prev.conv?'转化率比上一场好，话术和逼单节奏保持住。':'转化率比上一场低，下一场把主推款的价格锚点提前讲。');
- if(s.stay!=null&&s.stay<60)tips.push('平均停留偏短，开场前3秒先抛福利/价格钩子留人。');
- if(s.viewers&&s.peak&&s.peak/s.viewers<0.03)tips.push('场观不低但同时在线偏低，试试固定开播时间和预告短视频引流。');
- if(!tips.length)tips.push('数据记好了，坚持记满7场，小熊就能看出妆容穿搭的规律啦。');
+ const an=analyze(s,histBefore);
  $('result').innerHTML=`<div class="score"><div>${s.date} 成绩单${s.baselineUsed?'（基线差值·你时段）':''}</div><div class="amt">¥${fmt(s.revenue)}</div>
   <div>场观 ${fmt(s.viewers)}${prev?pct(s.viewers,prev.viewers):''} · 订单 ${fmt(s.orders)} · 转化 ${s.conv??'—'}% · 停留 ${s.stay??'—'}秒</div>
   <div style="margin-top:8px">${[s.makeup,s.lip,s.color,s.hair].filter(Boolean).join(' · ')||'未记妆容穿搭'}</div></div>
   <div class="card"><h2>🧸 小熊复盘</h2>
-  <div class="kv"><span>成交额 vs 上一场</span><span>¥${fmt(s.revenue)}${prev?pct(s.revenue,prev.revenue):'（第一场）'}</span></div>
-  <div class="kv"><span>成交额 vs 近7场均值</span><span>${avg('revenue')?'¥'+fmt(Math.round(avg('revenue')))+pct(s.revenue,avg('revenue')):'样本还少'}</span></div>
-  <p class="hint">${tips.join('<br>')}<br>注：妆容穿搭和数据是相关观察，样本少时不下定论。</p></div>`;
+  <p style="font-size:16px;font-weight:700;margin:4px 0 10px">${an.summary}</p>
+  <h2>🎯 下一场先改这3件</h2>
+  ${an.priorities.map((t,i)=>`<p style="margin:6px 0"><b>${i+1}.</b> ${t}</p>`).join('')}
+  <h2 style="margin-top:14px">📊 逐项判断</h2>
+  ${an.rows.map(r=>`<div class="kv"><span>${r.label}<br><span class="hint">${r.cmp}</span></span><span style="text-align:right"><b>${r.val}</b><br><span class="hint">${r.verdict}</span></span></div><p class="hint" style="margin:2px 0 8px">→ ${r.action}</p>`).join('')}
+  <h2 style="margin-top:14px">💄 妆容穿搭和数据</h2>
+  ${an.look.map(t=>`<p class="hint" style="font-size:13px">${t}</p>`).join('')}
+  </div>`;
  $('result').scrollIntoView({behavior:'smooth'});
 }
 function renderBook(){$('bookList').innerHTML=sessions.length?sessions.slice().reverse().map(s=>`<div class="session"><b>${s.date}</b> 成交 ¥${fmt(s.revenue)} · 场观 ${fmt(s.viewers)} · 转化 ${s.conv??'—'}%<br><span class="hint">${[s.makeup,s.lip,s.color,s.hair].filter(Boolean).join(' · ')}</span>${s.face?`<br><img src="${s.face}" style="width:72px;border-radius:10px;margin-top:6px">`:''}${s.outfit?`<img src="${s.outfit}" style="width:72px;border-radius:10px;margin:6px 0 0 6px">`:''}</div>`).join(''):'<p class="hint">还没有记录，下播传第一张截图开始吧 🧸</p>'}
