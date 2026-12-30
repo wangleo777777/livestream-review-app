@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>直播复盘小工具</title>
-<link rel="apple-touch-icon" href="icon.png?v=4"><link rel="icon" href="icon.png?v=4">
+<link rel="apple-touch-icon" href="icon.png?v=5"><link rel="icon" href="icon.png?v=5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="直播复盘">
 <meta name="theme-color" content="#c48acd">
@@ -37,16 +37,16 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
 .hidden{display:none} canvas{width:100%;height:160px}
 .session{border-bottom:1px solid #f6e3f4;padding:12px 0}
 </style></head><body>
-<header><img src="bear-wave.jpg?v=4" alt="挥手小熊"><img src="bear.jpg?v=4" alt="坐姿小熊"><div><h1>直播复盘小工具</h1><div class="sub">小熊陪你复盘 · 传一张截图就出成绩单</div></div></header>
+<header><img src="bear-wave.jpg?v=5" alt="挥手小熊"><img src="bear.jpg?v=5" alt="坐姿小熊"><div><h1>直播复盘小工具</h1><div class="sub">小熊陪你复盘 · 传一张截图就出成绩单</div></div></header>
 <main>
 <section id="tab-home">
- <div class="card"><h2>🧸 今天两步就够了</h2>
+ <div class="card"><h2>🧸 今天两步就够了</h2><p style="font-size:15px;font-weight:700;margin:0 0 12px">两张大屏图一减，就是你16:00–20:00的数据 ✨</p>
   <div class="grid">
-   <label class="bigbtn" style="text-align:center;background:linear-gradient(135deg,#8a6bc9,#c86dd7)">🌅 上播前拍基线<input type="file" accept="image/*" hidden onchange="ocrBaseline(this)"></label>
-   <label class="bigbtn" style="text-align:center">🌙 下播出成绩单<input type="file" accept="image/*" hidden onchange="ocrShot(this)"></label>
+   <label class="bigbtn" style="text-align:center;background:linear-gradient(135deg,#8a6bc9,#c86dd7)">① 上播前（16:00）<br>上传大屏图<input type="file" accept="image/*" hidden onchange="ocrBaseline(this)"></label>
+   <label class="bigbtn" style="text-align:center">② 下播后（20:00）<br>上传大屏图<input type="file" accept="image/*" hidden onchange="ocrShot(this)"></label>
   </div>
   <div id="baseStatus" class="hint" style="margin-top:10px"></div>
-  <p class="hint">中控发的图是全天累计也没关系：16:00上播前先传一张累计截图当基线，20:00下播再传一张，小熊自动用下播减基线，算出你16:00–20:00时段的数据。</p>
+  <p class="hint">中控发的图是全天累计也没关系，不用选时段：①16:00上播前传一张（基线），②20:00下播再传一张，小熊自动相减，别人时段的数据就剔掉了。</p>
   <details id="baseManual"><summary class="hint">没拍到基线？手动填基线数字</summary>
    <div class="grid">
     <div><label>基线成交额</label><input type="number" id="b_revenue" inputmode="decimal"></div>
@@ -112,7 +112,7 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
 </main>
 <nav><button id="nav-home" class="on" onclick="showTab('home')">复盘</button><button id="nav-book" onclick="showTab('book')">直播本子</button><button id="nav-trend" onclick="showTab('trend')">趋势对比</button></nav>
 
-<script src="ocr/tesseract.min.js?v=4"></script>
+<script src="ocr/tesseract.min.js?v=5"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='livestream-review-sessions-v1', DRAFT='livestream-review-draft-v1';
@@ -204,7 +204,7 @@ async function getWorker(st){
  if(ocrWorker)return ocrWorker;
  if(typeof Tesseract==='undefined')throw new Error('lib');
  ocrWorker=await Tesseract.createWorker('chi_sim',1,{
-  workerPath:'ocr/worker.min.js?v=4',corePath:'ocr',langPath:'ocr',gzip:true,
+  workerPath:'ocr/worker.min.js?v=5',corePath:'ocr',langPath:'ocr',gzip:true,
   logger:m=>{const map={'loading tesseract core':'加载识别引擎','initializing tesseract':'初始化','loading language traineddata':'下载识字包（第一次稍慢）','initializing api':'准备识别','recognizing text':'识别中'};
    if(map[m.status])st.textContent='小熊'+map[m.status]+' '+Math.round((m.progress||0)*100)+'% 🧸'}});
  return ocrWorker;
@@ -229,9 +229,9 @@ function computeDiff(end,base){
 function renderBaseline(){
  const el=$('baseStatus');if(!el)return;
  if(baseline&&baseline.date===todayStr()){const v=baseline.values;
-  el.innerHTML=`✅ 今日基线已存（${baseline.time||''}）：成交 ¥${fmt(v.revenue)} · 件数 ${fmt(v.orders)} · 人数 ${fmt(v.buyers)}。下播传图自动相减。`;
+  el.innerHTML=`✅ 第①张已存（基线 ${baseline.time||''}）：成交 ¥${fmt(v.revenue)} · 件数 ${fmt(v.orders)} · 人数 ${fmt(v.buyers)}。还差第②张：下播后（20:00）上传大屏图，自动相减出成绩单。`;
   CUM.forEach(k=>{if(v[k]!=null)$('b_'+k).value=v[k]});
- }else el.innerHTML='⚠️ 今天还没基线：上播前先点上面「上播前拍基线」传一张累计截图；错过了就展开下面手动填16:00时的累计数字。';
+ }else el.innerHTML='⚠️ 还差第①张：上播前（16:00）上传大屏图存基线；错过了就展开下面手动填16:00时的累计数字。存好后下播再传第②张。';
 }
 function storeBaseline(values,src){
  baseline={date:todayStr(),time:new Date().toTimeString().slice(0,5),src,values};
@@ -262,7 +262,7 @@ async function ocrBaseline(input){const f=input.files[0];if(!f)return;const st=$
  try{const r=await runOCR(f,st);
   if(r.revenue==null){st.textContent='基线没读出成交额，展开「手动填基线数字」填一下也行。';$('baseManual').open=true;return}
   storeBaseline(r,'ocr');
-  st.textContent=`基线存好啦 ✅ 成交 ¥${fmt(r.revenue)} · 件数 ${fmt(r.orders)} · 人数 ${fmt(r.buyers)}。安心上播，下播再传一张就出你时段的成绩单。`;
+  st.textContent=`第①张存好啦 ✅ 成交 ¥${fmt(r.revenue)} · 件数 ${fmt(r.orders)} · 人数 ${fmt(r.buyers)}。安心上播，还差第②张：下播后（20:00）上传大屏图，两张一减就是你16:00–20:00的成绩单。`;
  }catch(e){st.textContent='基线识别没成功，展开手动填基线数字一样能用。';$('baseManual').open=true}}
 function applyEnd(r){
  lastEnd=r;const st=$('status');
@@ -279,10 +279,10 @@ function applyEnd(r){
    <div class="kv"><span>成交人数</span><span>${fmt(r.buyers)} − ${fmt(baseline.values.buyers)} = <b>${fmt(vals.buyers)}</b></span></div>
    <div class="kv"><span>退款 / 千川</span><span>¥${fmt(vals.refund)} / ¥${fmt(vals.qianchuan)}</span></div>
    <p class="hint">${notes.join('<br>')}</p></div>`;
-  st.textContent=`读到了 ${n} 个数字 ✅ 已自动减基线，下面是你时段的数据，核对一下再保存。`;
+  st.textContent=`两张齐了 ✅ 已相减，下面就是你16:00–20:00的数据，核对一下再保存出成绩单。`;
  }else{
   $('diffBox').innerHTML='';
-  st.textContent=`读到了 ${n} 个数字，但今天没基线，下面是全天累计⚠️ 先补基线（拍图或手动填）会自动重算成你时段的。`;
+  st.textContent=`第②张读到了，但还差第①张基线⚠️ 下面暂时是全天累计；补上①（上传16:00的图或手动填）会自动相减重算。`;
   $('baseManual').open=true;
  }
 }
