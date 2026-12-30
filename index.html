@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>直播复盘小工具</title>
-<link rel="apple-touch-icon" href="icon.png?v=2"><link rel="icon" href="icon.png?v=2">
+<link rel="apple-touch-icon" href="icon.png?v=3"><link rel="icon" href="icon.png?v=3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="直播复盘">
 <meta name="theme-color" content="#c48acd">
@@ -20,7 +20,7 @@ main{padding:12px 16px;max-width:560px;margin:auto}
 .btn:active,.bigbtn:active{transform:scale(.98)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 label{font-size:13px;color:#9a6aa5;display:block;margin:8px 0 4px}
-input[type=number],input[type=date],input[type=text]{width:100%;padding:11px;border:1px solid #ecd2ee;border-radius:12px;font-size:16px;background:#fffafd}
+input[type=number],input[type=date],input[type=text],input[type=time]{width:100%;padding:11px;border:1px solid #ecd2ee;border-radius:12px;font-size:16px;background:#fffafd}
 .tag{display:inline-block;padding:8px 13px;margin:4px 4px 4px 0;border-radius:999px;border:1px solid #e3b7e6;background:#fff;font-size:14px;cursor:pointer}
 .tag.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;border-color:transparent}
 .photo{border:2px dashed #dcb3e2;border-radius:16px;padding:14px;text-align:center;background:#fffafd}
@@ -37,7 +37,7 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
 .hidden{display:none} canvas{width:100%;height:160px}
 .session{border-bottom:1px solid #f6e3f4;padding:12px 0}
 </style></head><body>
-<header><img src="bear-wave.jpg?v=2" alt="挥手小熊"><img src="bear.jpg?v=2" alt="坐姿小熊"><div><h1>直播复盘小工具</h1><div class="sub">小熊陪你复盘 · 传一张截图就出成绩单</div></div></header>
+<header><img src="bear-wave.jpg?v=3" alt="挥手小熊"><img src="bear.jpg?v=3" alt="坐姿小熊"><div><h1>直播复盘小工具</h1><div class="sub">小熊陪你复盘 · 传一张截图就出成绩单</div></div></header>
 <main>
 <section id="tab-home">
  <div class="card"><h2>📸 妆容穿搭（开播前先拍）</h2>
@@ -53,10 +53,14 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
  <div class="card"><h2>下播啦？传后台截图</h2>
   <label class="bigbtn" style="text-align:center">📷 上传直播后台截图<input type="file" accept="image/*" hidden onchange="ocrShot(this)"></label>
   <div id="status"></div>
+  <details id="ocrRaw" class="hidden"><summary class="hint">看看小熊读到的文字（排查用）</summary><pre id="ocrRawText" style="white-space:pre-wrap;font-size:12px;color:#8a6a94"></pre></details>
   <p class="hint">识别在手机本地完成，截图不上传。读不到也没关系，下面手动填几个数一样出复盘。</p></div>
 
  <div class="card"><h2>核对一下数字</h2>
   <label>日期</label><input type="date" id="f_date">
+  <div class="grid"><div><label>我的时段 开始</label><input type="time" id="f_t0" value="16:00"></div>
+  <div><label>我的时段 结束</label><input type="time" id="f_t1" value="20:00"></div></div>
+  <p class="hint" style="color:#c0392b">⚠️ 罗盘大屏顶部是全天累计数据，不是你时段的。最好先在罗盘里选好你的时段（如16:00–20:00）再截图/拍照；直接拍顶部的话，数字要自己核对改。</p>
   <div class="grid">
    <div><label>成交额（元）</label><input type="number" id="f_revenue" inputmode="decimal"></div>
    <div><label>场观（人）</label><input type="number" id="f_viewers" inputmode="numeric"></div>
@@ -66,6 +70,8 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
    <div><label>最高在线</label><input type="number" id="f_peak" inputmode="numeric"></div>
    <div><label>新增粉丝</label><input type="number" id="f_fans" inputmode="numeric"></div>
    <div><label>直播时长（分钟）</label><input type="number" id="f_dur" inputmode="numeric"></div>
+   <div><label>退款金额（元）</label><input type="number" id="f_refund" inputmode="decimal"></div>
+   <div><label>千川消耗（元）</label><input type="number" id="f_qianchuan" inputmode="decimal"></div>
   </div>
   <label>妆容</label><div id="tagsMakeup"></div>
   <label>口红</label><div id="tagsLip"></div>
@@ -85,7 +91,7 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
 </main>
 <nav><button id="nav-home" class="on" onclick="showTab('home')">复盘</button><button id="nav-book" onclick="showTab('book')">直播本子</button><button id="nav-trend" onclick="showTab('trend')">趋势对比</button></nav>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="ocr/tesseract.min.js?v=3"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='livestream-review-sessions-v1', DRAFT='livestream-review-draft-v1';
@@ -105,33 +111,105 @@ function pickPhoto(input,kind){const f=input.files[0];if(!f)return;compress(f,d=
 function renderDraft(){if(draft.face)$('facePrev').innerHTML=`<img src="${draft.face}">`;if(draft.outfit)$('outfitPrev').innerHTML=`<img src="${draft.outfit}">`}
 renderDraft();
 
-/* ---- OCR 解析：按关键词就近取数 ---- */
+/* ---- OCR 解析：去空格后按关键词就近取数（拍屏图标签常识别错字，含容错词） ---- */
 function parseOCR(text){
- const t=text.replace(/[,，]/g,'').replace(/\s+/g,' ');
- const numAfter=(keys)=>{for(const k of keys){const i=t.indexOf(k);if(i<0)continue;const m=t.slice(i+k.length,i+k.length+30).match(/(\d+(?:\.\d+)?)/);if(m)return parseFloat(m[1])}return null};
- const pctAfter=(keys)=>{for(const k of keys){const i=t.indexOf(k);if(i<0)continue;const m=t.slice(i+k.length,i+k.length+30).match(/(\d+(?:\.\d+)?)\s*%/);if(m)return parseFloat(m[1])}return null};
- const stay=numAfter(['平均停留','停留时长','人均停留']);
- return {revenue:numAfter(['成交金额','成交额','支付金额','GMV','销售额']),
-  viewers:numAfter(['场观','观看人数','累计观看','观看人次']),
-  orders:numAfter(['成交订单','订单数','支付订单','成交单数']),
-  conv:pctAfter(['转化率','成交转化','下单转化']),
-  stay:stay, peak:numAfter(['最高在线','峰值在线','最高同时在线']),
-  fans:numAfter(['新增粉丝','涨粉','新增关注'])};
+ const t=' '+text.replace(/[¥￥]/g,' ¥ ').replace(/\s+/g,' ')+' ';
+ const kw=k=>k.split('').map(c=>c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*');
+ const after=(keys,win=40)=>{for(const k of keys){const re=new RegExp(kw(k),'g');let m;while((m=re.exec(t))){const seg=t.slice(m.index+m[0].length,m.index+m[0].length+win);const n=seg.match(/¥?\s*(\d[\d,]*(?:\.\d+)?)\s*(万)?/);if(n)return parseFloat(n[1].replace(/,/g,''))*(n[2]?10000:1)}}return null};
+ const pct=(keys)=>{for(const k of keys){const re=new RegExp(kw(k));const m=t.match(re);if(m){const seg=t.slice(m.index+m[0].length,m.index+m[0].length+40);const n=seg.match(/(\d+(?:\.\d+)?)\s*[%％]/);if(n)return parseFloat(n[1])}}return null};
+ let stay=null;const sm=t.match(new RegExp('(?:'+['人均观看时长','平均停留','停留时长','观看时长'].map(kw).join('|')+')[^\\d]{0,10}(?:(\\d+)\\s*分)?\\s*(\\d+)?\\s*秒'));
+ if(sm&&(sm[1]||sm[2]))stay=parseInt(sm[1]||0)*60+parseInt(sm[2]||0);
+ let dur=null;const dm=t.match(new RegExp(kw('直播时长')+'[^\\d]{0,10}(?:(\\d+)\\s*小时)?\\s*(?:(\\d+)\\s*分)?'));
+ if(dm&&(dm[1]||dm[2]))dur=parseInt(dm[1]||0)*60+parseInt(dm[2]||0);
+ const buyers=after(['成交人数']);
+ const conv=pct(['观看-成交率','观看成交率','成交转化率','转化率','成交率']);
+ let viewers=after(['场观','观看人次','累计观看','观看人数']);
+ if(viewers==null&&buyers&&conv)viewers=Math.round(buyers/(conv/100));
+ return {revenue:after(['直播间成交金额','直播间成交全','成交金额','成交全','成交金','支付金额','销售额']),
+  viewers:viewers,
+  orders:after(['成交件数','成交订单数','成交订单','订单数','支付订单'])??buyers,
+  conv:conv,stay:stay,dur:dur,
+  peak:after(['实时在线人数','实时在线','最高在线','在线人数']),
+  fans:after(['新增粉丝','涨粉','新增关注']),
+  refund:after(['退款金额','退款全','退款']),
+  qianchuan:after(['千川消耗','千川消'])};
+}
+function parseWords(words,linesIn){
+ const W=words.filter(w=>w.text&&w.bbox).map(w=>({t:w.text,x0:w.bbox.x0,y0:w.bbox.y0,x1:w.bbox.x1,y1:w.bbox.y1}));
+ let nums=[];
+ W.forEach(w=>{const m=w.t.match(/([\d][\d,]*(\.\d+)?)(%)?/);if(m&&/[\d]/.test(w.t)&&w.t.replace(/[\d,.%¥￥YxX]/g,'').length===0)
+   nums.push({...w,v:parseFloat(m[1].replace(/,/g,'')),pct:!!m[3],raw:m[1]})});
+ nums.sort((a,b)=>a.y0-b.y0||a.x0-b.x0);
+ for(let i=0;i<nums.length-1;i++){const a=nums[i],b=nums[i+1];
+   if(Math.abs(a.y0-b.y0)<25&&b.x0-a.x1>=0&&b.x0-a.x1<45&&/^\d{3}$/.test(b.raw)&&!a.raw.includes('.')&&!b.pct){
+     a.v=parseFloat(String(a.v)+b.raw);a.x1=b.x1;nums.splice(i+1,1);i--}}
+ const anchors=(linesIn&&linesIn.length?linesIn.map(l=>l.words||[]):[W]).map(ws0=>{
+   const ws=ws0.filter(w=>w.text&&w.bbox).map(w=>({t:w.text,x0:w.bbox.x0,y0:w.bbox.y0,x1:w.bbox.x1,y1:w.bbox.y1})).sort((a,b)=>a.x0-b.x0);
+   let s='',map=[];ws.forEach(w=>{for(const ch of w.t){s+=ch;map.push(w)}});return{s,map}});
+ const find=(keys,pctWanted)=>{
+   for(const k of keys)for(const a of anchors){const i=a.s.indexOf(k);if(i<0)continue;if((k.includes('成交金')||k==='成交全')&&a.s.slice(Math.max(0,i-6),i).includes('观看'))continue;
+     const lab=a.map[i],lx=lab.x0,ly=lab.y1;
+     const cand=nums.filter(n=>(pctWanted?n.pct:!n.pct)&&((n.y0>lab.y0+8&&n.y0-ly<240&&Math.abs(n.x0-lx)<460)||(Math.abs(n.y0-lab.y0)<45&&n.x0>lab.x1-10&&n.x0-lab.x1<700)))
+       .map(n=>({n,score:Math.abs(n.y0-lab.y0)<45&&n.x0>lab.x1-10?(n.x0-lab.x1):Math.abs(n.x0-lx)+(n.y0-ly)*2}))
+       .sort((p,q)=>p.score-q.score);
+     if(cand.length)return cand[0].n.v}
+   return null};
+ const buyers=find(['成交人数']);
+ const conv=find(['观看-成交率','观看成交率','成交转化率','转化率'],true);
+ let viewers=find(['观看人次','场观','累计观看']);
+ if(viewers==null&&buyers&&conv)viewers=Math.round(buyers/(conv/100));
+ let revenue=find(['直播间成交金额','直播间成交全','成交金额','成交全','金额']);
+ if(revenue==null){const big=nums.filter(n=>n.v>10000&&!n.pct).sort((a,b)=>b.v-a.v);if(big.length)revenue=big[0].v}
+ return {revenue:revenue,viewers:viewers,
+  orders:find(['成交件数','成交订单','订单数'])??buyers,
+  conv:conv,stay:find(['人均观看时长','观看时长','平均停留','停留时长']),
+  peak:find(['实时在线人数','实时在线','最高在线']),
+  fans:find(['新增粉丝','新增关注']),
+  refund:find(['退款金额','退款全','退款']),
+  qianchuan:find(['千川消耗','千川消'])};
+}
+function prepCanvas(img,cropTop,invert){
+ const sw=img.naturalWidth,sh=img.naturalHeight;
+ const sy=cropTop?sh*0.08:0, hh=cropTop?sh*0.32:sh;
+ const scale=Math.min(2.2,Math.max(1,1800/sw));
+ const c=document.createElement('canvas');c.width=sw*scale;c.height=hh*scale;
+ const x=c.getContext('2d');x.drawImage(img,0,sy,sw,hh,0,0,c.width,c.height);
+ const d=x.getImageData(0,0,c.width,c.height),p=d.data;
+ for(let i=0;i<p.length;i+=4){let g=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2];g=(g-128)*1.5+128;if(invert)g=255-g;g=Math.max(0,Math.min(255,g));p[i]=p[i+1]=p[i+2]=g}
+ x.putImageData(d,0,0);return c;
+}
+let ocrWorker=null;
+async function getWorker(st){
+ if(ocrWorker)return ocrWorker;
+ if(typeof Tesseract==='undefined')throw new Error('lib');
+ ocrWorker=await Tesseract.createWorker('chi_sim',1,{
+  workerPath:'ocr/worker.min.js?v=3',corePath:'ocr',langPath:'ocr',gzip:true,
+  logger:m=>{const map={'loading tesseract core':'加载识别引擎','initializing tesseract':'初始化','loading language traineddata':'下载识字包（第一次稍慢）','initializing api':'准备识别','recognizing text':'识别中'};
+   if(map[m.status])st.textContent='小熊'+map[m.status]+' '+Math.round((m.progress||0)*100)+'% 🧸'}});
+ return ocrWorker;
 }
 async function ocrShot(input){const f=input.files[0];if(!f)return;const st=$('status');
- if(typeof Tesseract==='undefined'){st.textContent='识别库没加载出来（网络问题），请手动填下面的数字，一样能出复盘。';return}
  st.textContent='小熊正在读截图…第一次要下载识字包，稍等一下 🧸';
- try{const {data}=await Tesseract.recognize(f,'chi_sim+eng',{logger:m=>{if(m.status==='recognizing text')st.textContent='识别中 '+Math.round(m.progress*100)+'%'}});
-  const r=parseOCR(data.text);let n=0;
-  const set=(id,v)=>{if(v!=null&&!isNaN(v)){$('f_'+id).value=v;n++}};
-  set('revenue',r.revenue);set('viewers',r.viewers);set('orders',r.orders);set('conv',r.conv);set('stay',r.stay);set('peak',r.peak);set('fans',r.fans);
-  st.textContent=n?`读到了 ${n} 个数字，核对一下对不对，不对改一下再保存 ✅`:'没读出数字，请手动填一下，一样出复盘。';
- }catch(e){st.textContent='识别没成功，请手动填下面的数字，一样能出复盘。'}}
+ try{
+  const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=URL.createObjectURL(f)});
+  const w=await Promise.race([getWorker(st),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),90000))]);
+  const top=prepCanvas(img,true,true), full=prepCanvas(img,false,false);
+  const r1=await w.recognize(top); st.textContent='顶部读完了，再读整图…';
+  const r2=await w.recognize(full);
+  const text=r1.data.text+'\n'+r2.data.text;
+  $('ocrRaw').classList.remove('hidden');$('ocrRawText').textContent=text.slice(0,1500);
+  const r=parseOCR(text);
+  [parseWords(r1.data.words,r1.data.lines),parseWords(r2.data.words,r2.data.lines)].forEach(p=>{for(const k in p)if(p[k]!=null&&k!=='stay')r[k]=p[k]});
+  let n=0;
+  const set=(id,v)=>{if(v!=null&&!isNaN(v)){$('f_'+id).value=Math.round(v*100)/100;n++}};
+  set('revenue',r.revenue);set('viewers',r.viewers);set('orders',r.orders);set('conv',r.conv);set('stay',r.stay);set('peak',r.peak);set('fans',r.fans);set('dur',r.dur);set('refund',r.refund);set('qianchuan',r.qianchuan);
+  st.textContent=n?`读到了 ${n} 个数字 ✅ 注意：顶部是全天累计，核对是不是你 ${$('f_t0').value}–${$('f_t1').value} 时段的，不对改一下再保存。`:'没读出数字，展开下面看看读到的文字，或手动填，一样出复盘。';
+ }catch(e){st.textContent='识别没成功（'+(e.message==='timeout'?'超时，网络慢':'加载失败')+'），请手动填下面的数字，一样能出复盘。'}}
 function val(id){const v=parseFloat($('f_'+id).value);return isNaN(v)?null:v}
 function fmt(n){return n==null?'—':Number(n).toLocaleString('zh-CN')}
 function pct(cur,base){if(cur==null||!base)return'';const d=(cur-base)/base*100;return ` <span class="${d>=0?'up':'down'}">${d>=0?'▲':'▼'}${Math.abs(d).toFixed(1)}%</span>`}
 function saveSession(){
- const s={date:$('f_date').value||new Date().toISOString().slice(0,10),revenue:val('revenue'),viewers:val('viewers'),orders:val('orders'),conv:val('conv'),stay:val('stay'),peak:val('peak'),fans:val('fans'),dur:val('dur'),...sel,face:draft.face,outfit:draft.outfit};
+ const s={date:$('f_date').value||new Date().toISOString().slice(0,10),revenue:val('revenue'),viewers:val('viewers'),orders:val('orders'),conv:val('conv'),stay:val('stay'),peak:val('peak'),fans:val('fans'),dur:val('dur'),refund:val('refund'),qianchuan:val('qianchuan'),slot:($('f_t0').value||'')+'-'+($('f_t1').value||''),...sel,face:draft.face,outfit:draft.outfit};
  if(s.conv==null&&s.orders&&s.viewers)s.conv=+(s.orders/s.viewers*100).toFixed(2);
  if(s.revenue==null&&s.viewers==null){alert('至少填成交额或场观一个数哦');return}
  const prev=sessions[sessions.length-1];
