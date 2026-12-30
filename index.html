@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>直播复盘小工具</title>
-<link rel="apple-touch-icon" href="icon.png?v=3"><link rel="icon" href="icon.png?v=3">
+<link rel="apple-touch-icon" href="icon.png?v=4"><link rel="icon" href="icon.png?v=4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="直播复盘">
 <meta name="theme-color" content="#c48acd">
@@ -37,9 +37,29 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
 .hidden{display:none} canvas{width:100%;height:160px}
 .session{border-bottom:1px solid #f6e3f4;padding:12px 0}
 </style></head><body>
-<header><img src="bear-wave.jpg?v=3" alt="挥手小熊"><img src="bear.jpg?v=3" alt="坐姿小熊"><div><h1>直播复盘小工具</h1><div class="sub">小熊陪你复盘 · 传一张截图就出成绩单</div></div></header>
+<header><img src="bear-wave.jpg?v=4" alt="挥手小熊"><img src="bear.jpg?v=4" alt="坐姿小熊"><div><h1>直播复盘小工具</h1><div class="sub">小熊陪你复盘 · 传一张截图就出成绩单</div></div></header>
 <main>
 <section id="tab-home">
+ <div class="card"><h2>🧸 今天两步就够了</h2>
+  <div class="grid">
+   <label class="bigbtn" style="text-align:center;background:linear-gradient(135deg,#8a6bc9,#c86dd7)">🌅 上播前拍基线<input type="file" accept="image/*" hidden onchange="ocrBaseline(this)"></label>
+   <label class="bigbtn" style="text-align:center">🌙 下播出成绩单<input type="file" accept="image/*" hidden onchange="ocrShot(this)"></label>
+  </div>
+  <div id="baseStatus" class="hint" style="margin-top:10px"></div>
+  <p class="hint">中控发的图是全天累计也没关系：16:00上播前先传一张累计截图当基线，20:00下播再传一张，小熊自动用下播减基线，算出你16:00–20:00时段的数据。</p>
+  <details id="baseManual"><summary class="hint">没拍到基线？手动填基线数字</summary>
+   <div class="grid">
+    <div><label>基线成交额</label><input type="number" id="b_revenue" inputmode="decimal"></div>
+    <div><label>基线场观</label><input type="number" id="b_viewers" inputmode="numeric"></div>
+    <div><label>基线成交件数</label><input type="number" id="b_orders" inputmode="numeric"></div>
+    <div><label>基线成交人数</label><input type="number" id="b_buyers" inputmode="numeric"></div>
+    <div><label>基线退款</label><input type="number" id="b_refund" inputmode="decimal"></div>
+    <div><label>基线千川消耗</label><input type="number" id="b_qianchuan" inputmode="decimal"></div>
+    <div><label>基线新增粉丝</label><input type="number" id="b_fans" inputmode="numeric"></div>
+   </div>
+   <div style="height:10px"></div><button class="btn" onclick="saveManualBaseline()">保存手动基线</button>
+  </details></div>
+
  <div class="card"><h2>📸 妆容穿搭（开播前先拍）</h2>
   <div class="grid">
    <div class="photo"><div id="facePrev">🧸 脸部特写<br><span class="hint">看妆容口红</span></div>
@@ -52,7 +72,7 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
 
  <div class="card"><h2>下播啦？传后台截图</h2>
   <label class="bigbtn" style="text-align:center">📷 上传直播后台截图<input type="file" accept="image/*" hidden onchange="ocrShot(this)"></label>
-  <div id="status"></div>
+  <div id="status"></div><div id="diffBox"></div>
   <details id="ocrRaw" class="hidden"><summary class="hint">看看小熊读到的文字（排查用）</summary><pre id="ocrRawText" style="white-space:pre-wrap;font-size:12px;color:#8a6a94"></pre></details>
   <p class="hint">识别在手机本地完成，截图不上传。读不到也没关系，下面手动填几个数一样出复盘。</p></div>
 
@@ -60,11 +80,12 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
   <label>日期</label><input type="date" id="f_date">
   <div class="grid"><div><label>我的时段 开始</label><input type="time" id="f_t0" value="16:00"></div>
   <div><label>我的时段 结束</label><input type="time" id="f_t1" value="20:00"></div></div>
-  <p class="hint" style="color:#c0392b">⚠️ 罗盘大屏顶部是全天累计数据，不是你时段的。最好先在罗盘里选好你的时段（如16:00–20:00）再截图/拍照；直接拍顶部的话，数字要自己核对改。</p>
+  <p class="hint" style="color:#c0392b">⚠️ 罗盘大屏顶部是全天累计。有基线时下面已自动换算成你时段的数据；没基线时下面是全天累计，记得先补基线再保存。转化率用时段差值推算，停留/在线是全天值（不能相减），仅供参考。</p>
   <div class="grid">
    <div><label>成交额（元）</label><input type="number" id="f_revenue" inputmode="decimal"></div>
    <div><label>场观（人）</label><input type="number" id="f_viewers" inputmode="numeric"></div>
-   <div><label>成交订单</label><input type="number" id="f_orders" inputmode="numeric"></div>
+   <div><label>成交件数/订单</label><input type="number" id="f_orders" inputmode="numeric"></div>
+   <div><label>成交人数</label><input type="number" id="f_buyers" inputmode="numeric"></div>
    <div><label>转化率 %（可空自动算）</label><input type="number" id="f_conv" inputmode="decimal" step="0.01"></div>
    <div><label>平均停留（秒）</label><input type="number" id="f_stay" inputmode="numeric"></div>
    <div><label>最高在线</label><input type="number" id="f_peak" inputmode="numeric"></div>
@@ -91,7 +112,7 @@ nav button.on{background:linear-gradient(135deg,#c86dd7,#e88bb8);color:#fff;font
 </main>
 <nav><button id="nav-home" class="on" onclick="showTab('home')">复盘</button><button id="nav-book" onclick="showTab('book')">直播本子</button><button id="nav-trend" onclick="showTab('trend')">趋势对比</button></nav>
 
-<script src="ocr/tesseract.min.js?v=3"></script>
+<script src="ocr/tesseract.min.js?v=4"></script>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='livestream-review-sessions-v1', DRAFT='livestream-review-draft-v1';
@@ -125,7 +146,7 @@ function parseOCR(text){
  const conv=pct(['观看-成交率','观看成交率','成交转化率','转化率','成交率']);
  let viewers=after(['场观','观看人次','累计观看','观看人数']);
  if(viewers==null&&buyers&&conv)viewers=Math.round(buyers/(conv/100));
- return {revenue:after(['直播间成交金额','直播间成交全','成交金额','成交全','成交金','支付金额','销售额']),
+ return {buyers:buyers,revenue:after(['直播间成交金额','直播间成交全','成交金额','成交全','成交金','支付金额','销售额']),
   viewers:viewers,
   orders:after(['成交件数','成交订单数','成交订单','订单数','支付订单'])??buyers,
   conv:conv,stay:stay,dur:dur,
@@ -160,7 +181,7 @@ function parseWords(words,linesIn){
  if(viewers==null&&buyers&&conv)viewers=Math.round(buyers/(conv/100));
  let revenue=find(['直播间成交金额','直播间成交全','成交金额','成交全','金额']);
  if(revenue==null){const big=nums.filter(n=>n.v>10000&&!n.pct).sort((a,b)=>b.v-a.v);if(big.length)revenue=big[0].v}
- return {revenue:revenue,viewers:viewers,
+ return {buyers:buyers,revenue:revenue,viewers:viewers,
   orders:find(['成交件数','成交订单','订单数'])??buyers,
   conv:conv,stay:find(['人均观看时长','观看时长','平均停留','停留时长']),
   peak:find(['实时在线人数','实时在线','最高在线']),
@@ -183,33 +204,101 @@ async function getWorker(st){
  if(ocrWorker)return ocrWorker;
  if(typeof Tesseract==='undefined')throw new Error('lib');
  ocrWorker=await Tesseract.createWorker('chi_sim',1,{
-  workerPath:'ocr/worker.min.js?v=3',corePath:'ocr',langPath:'ocr',gzip:true,
+  workerPath:'ocr/worker.min.js?v=4',corePath:'ocr',langPath:'ocr',gzip:true,
   logger:m=>{const map={'loading tesseract core':'加载识别引擎','initializing tesseract':'初始化','loading language traineddata':'下载识字包（第一次稍慢）','initializing api':'准备识别','recognizing text':'识别中'};
    if(map[m.status])st.textContent='小熊'+map[m.status]+' '+Math.round((m.progress||0)*100)+'% 🧸'}});
  return ocrWorker;
 }
+
+/* ---- 基线差值：累计型相减，比率型推算/标注全天值 ---- */
+const BASEKEY='livestream-baseline-v1';
+const CUM=['revenue','viewers','orders','buyers','refund','qianchuan','fans'];
+let baseline=null; try{baseline=JSON.parse(localStorage.getItem(BASEKEY)||'null')}catch(e){}
+let lastEnd=null,lastBaselineUsed=false;
+function todayStr(){return $('f_date').value||new Date().toISOString().slice(0,10)}
+function computeDiff(end,base){
+ const out={...end},notes=[];
+ for(const k of CUM){if(end[k]!=null&&base&&base[k]!=null){const d=Math.round((end[k]-base[k])*100)/100;
+   if(d<0){out[k]=null;notes.push(k+'差值为负（可能读错），已留空请手填')}else out[k]=d}}
+ if(out.buyers!=null&&out.viewers)out.conv=Math.round(out.buyers/out.viewers*10000)/100;
+ else if(out.orders!=null&&out.viewers)out.conv=Math.round(out.orders/out.viewers*10000)/100;
+ notes.push('转化率=时段成交人数÷时段场观（差值推算）');
+ notes.push('停留/实时在线不能相减，显示的是全天值，仅供参考');
+ return {values:out,notes};
+}
+function renderBaseline(){
+ const el=$('baseStatus');if(!el)return;
+ if(baseline&&baseline.date===todayStr()){const v=baseline.values;
+  el.innerHTML=`✅ 今日基线已存（${baseline.time||''}）：成交 ¥${fmt(v.revenue)} · 件数 ${fmt(v.orders)} · 人数 ${fmt(v.buyers)}。下播传图自动相减。`;
+  CUM.forEach(k=>{if(v[k]!=null)$('b_'+k).value=v[k]});
+ }else el.innerHTML='⚠️ 今天还没基线：上播前先点上面「上播前拍基线」传一张累计截图；错过了就展开下面手动填16:00时的累计数字。';
+}
+function storeBaseline(values,src){
+ baseline={date:todayStr(),time:new Date().toTimeString().slice(0,5),src,values};
+ try{localStorage.setItem(BASEKEY,JSON.stringify(baseline))}catch(e){}
+ renderBaseline();
+}
+function saveManualBaseline(){
+ const v={};CUM.forEach(k=>{const x=parseFloat($('b_'+k).value);v[k]=isNaN(x)?null:x});
+ if(v.revenue==null){alert('至少填基线成交额哦');return}
+ storeBaseline(v,'manual');
+ if(lastEnd)applyEnd(lastEnd);
+ $('baseStatus').innerHTML+=' 手动基线已保存 ✅';
+}
+async function runOCR(f,st){
+ const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=URL.createObjectURL(f)});
+ const w=await Promise.race([getWorker(st),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),90000))]);
+ const top=prepCanvas(img,true,true), full=prepCanvas(img,false,false);
+ const r1=await w.recognize(top); st.textContent='顶部读完了，再读整图…';
+ const r2=await w.recognize(full);
+ const text=r1.data.text+'\n'+r2.data.text;
+ $('ocrRaw').classList.remove('hidden');$('ocrRawText').textContent=text.slice(0,1500);
+ const r=parseOCR(text);
+ [parseWords(r1.data.words,r1.data.lines),parseWords(r2.data.words,r2.data.lines)].forEach(p=>{for(const k in p)if(p[k]!=null&&k!=='stay')r[k]=p[k]});
+ return r;
+}
+async function ocrBaseline(input){const f=input.files[0];if(!f)return;const st=$('status');
+ st.textContent='小熊正在读基线截图…🧸';window.scrollTo(0,0);
+ try{const r=await runOCR(f,st);
+  if(r.revenue==null){st.textContent='基线没读出成交额，展开「手动填基线数字」填一下也行。';$('baseManual').open=true;return}
+  storeBaseline(r,'ocr');
+  st.textContent=`基线存好啦 ✅ 成交 ¥${fmt(r.revenue)} · 件数 ${fmt(r.orders)} · 人数 ${fmt(r.buyers)}。安心上播，下播再传一张就出你时段的成绩单。`;
+ }catch(e){st.textContent='基线识别没成功，展开手动填基线数字一样能用。';$('baseManual').open=true}}
+function applyEnd(r){
+ lastEnd=r;const st=$('status');
+ const hasBase=baseline&&baseline.date===todayStr();
+ let vals=r,notes=[];
+ if(hasBase){const d=computeDiff(r,baseline.values);vals=d.values;notes=d.notes;lastBaselineUsed=true}
+ else lastBaselineUsed=false;
+ let n=0;const set=(id,v)=>{if(v!=null&&!isNaN(v)){$('f_'+id).value=Math.round(v*100)/100;n++}};
+ ['revenue','viewers','orders','buyers','conv','stay','peak','fans','dur','refund','qianchuan'].forEach(k=>set(k,vals[k]));
+ if(hasBase){
+  $('diffBox').innerHTML=`<div class="card" style="margin:10px 0"><h2>🧮 你时段（${$('f_t0').value}–${$('f_t1').value}）= 下播累计 − 基线</h2>
+   <div class="kv"><span>成交额</span><span>¥${fmt(r.revenue)} − ¥${fmt(baseline.values.revenue)} = <b>¥${fmt(vals.revenue)}</b></span></div>
+   <div class="kv"><span>成交件数</span><span>${fmt(r.orders)} − ${fmt(baseline.values.orders)} = <b>${fmt(vals.orders)}</b></span></div>
+   <div class="kv"><span>成交人数</span><span>${fmt(r.buyers)} − ${fmt(baseline.values.buyers)} = <b>${fmt(vals.buyers)}</b></span></div>
+   <div class="kv"><span>退款 / 千川</span><span>¥${fmt(vals.refund)} / ¥${fmt(vals.qianchuan)}</span></div>
+   <p class="hint">${notes.join('<br>')}</p></div>`;
+  st.textContent=`读到了 ${n} 个数字 ✅ 已自动减基线，下面是你时段的数据，核对一下再保存。`;
+ }else{
+  $('diffBox').innerHTML='';
+  st.textContent=`读到了 ${n} 个数字，但今天没基线，下面是全天累计⚠️ 先补基线（拍图或手动填）会自动重算成你时段的。`;
+  $('baseManual').open=true;
+ }
+}
+renderBaseline();
 async function ocrShot(input){const f=input.files[0];if(!f)return;const st=$('status');
+
  st.textContent='小熊正在读截图…第一次要下载识字包，稍等一下 🧸';
- try{
-  const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=URL.createObjectURL(f)});
-  const w=await Promise.race([getWorker(st),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),90000))]);
-  const top=prepCanvas(img,true,true), full=prepCanvas(img,false,false);
-  const r1=await w.recognize(top); st.textContent='顶部读完了，再读整图…';
-  const r2=await w.recognize(full);
-  const text=r1.data.text+'\n'+r2.data.text;
-  $('ocrRaw').classList.remove('hidden');$('ocrRawText').textContent=text.slice(0,1500);
-  const r=parseOCR(text);
-  [parseWords(r1.data.words,r1.data.lines),parseWords(r2.data.words,r2.data.lines)].forEach(p=>{for(const k in p)if(p[k]!=null&&k!=='stay')r[k]=p[k]});
-  let n=0;
-  const set=(id,v)=>{if(v!=null&&!isNaN(v)){$('f_'+id).value=Math.round(v*100)/100;n++}};
-  set('revenue',r.revenue);set('viewers',r.viewers);set('orders',r.orders);set('conv',r.conv);set('stay',r.stay);set('peak',r.peak);set('fans',r.fans);set('dur',r.dur);set('refund',r.refund);set('qianchuan',r.qianchuan);
-  st.textContent=n?`读到了 ${n} 个数字 ✅ 注意：顶部是全天累计，核对是不是你 ${$('f_t0').value}–${$('f_t1').value} 时段的，不对改一下再保存。`:'没读出数字，展开下面看看读到的文字，或手动填，一样出复盘。';
+ try{const r=await runOCR(f,st);
+  if(r.revenue==null&&r.viewers==null){st.textContent='没读出数字，展开下面看看读到的文字，或手动填，一样出复盘。';return}
+  applyEnd(r);
  }catch(e){st.textContent='识别没成功（'+(e.message==='timeout'?'超时，网络慢':'加载失败')+'），请手动填下面的数字，一样能出复盘。'}}
 function val(id){const v=parseFloat($('f_'+id).value);return isNaN(v)?null:v}
 function fmt(n){return n==null?'—':Number(n).toLocaleString('zh-CN')}
 function pct(cur,base){if(cur==null||!base)return'';const d=(cur-base)/base*100;return ` <span class="${d>=0?'up':'down'}">${d>=0?'▲':'▼'}${Math.abs(d).toFixed(1)}%</span>`}
 function saveSession(){
- const s={date:$('f_date').value||new Date().toISOString().slice(0,10),revenue:val('revenue'),viewers:val('viewers'),orders:val('orders'),conv:val('conv'),stay:val('stay'),peak:val('peak'),fans:val('fans'),dur:val('dur'),refund:val('refund'),qianchuan:val('qianchuan'),slot:($('f_t0').value||'')+'-'+($('f_t1').value||''),...sel,face:draft.face,outfit:draft.outfit};
+ const s={date:$('f_date').value||new Date().toISOString().slice(0,10),revenue:val('revenue'),viewers:val('viewers'),orders:val('orders'),buyers:val('buyers'),baselineUsed:lastBaselineUsed,conv:val('conv'),stay:val('stay'),peak:val('peak'),fans:val('fans'),dur:val('dur'),refund:val('refund'),qianchuan:val('qianchuan'),slot:($('f_t0').value||'')+'-'+($('f_t1').value||''),...sel,face:draft.face,outfit:draft.outfit};
  if(s.conv==null&&s.orders&&s.viewers)s.conv=+(s.orders/s.viewers*100).toFixed(2);
  if(s.revenue==null&&s.viewers==null){alert('至少填成交额或场观一个数哦');return}
  const prev=sessions[sessions.length-1];
@@ -224,7 +313,7 @@ function saveSession(){
  if(s.stay!=null&&s.stay<60)tips.push('平均停留偏短，开场前3秒先抛福利/价格钩子留人。');
  if(s.viewers&&s.peak&&s.peak/s.viewers<0.03)tips.push('场观不低但同时在线偏低，试试固定开播时间和预告短视频引流。');
  if(!tips.length)tips.push('数据记好了，坚持记满7场，小熊就能看出妆容穿搭的规律啦。');
- $('result').innerHTML=`<div class="score"><div>${s.date} 成绩单</div><div class="amt">¥${fmt(s.revenue)}</div>
+ $('result').innerHTML=`<div class="score"><div>${s.date} 成绩单${s.baselineUsed?'（基线差值·你时段）':''}</div><div class="amt">¥${fmt(s.revenue)}</div>
   <div>场观 ${fmt(s.viewers)}${prev?pct(s.viewers,prev.viewers):''} · 订单 ${fmt(s.orders)} · 转化 ${s.conv??'—'}% · 停留 ${s.stay??'—'}秒</div>
   <div style="margin-top:8px">${[s.makeup,s.lip,s.color,s.hair].filter(Boolean).join(' · ')||'未记妆容穿搭'}</div></div>
   <div class="card"><h2>🧸 小熊复盘</h2>
